@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package integration walks the product's user flows against a running test
-// stand (make stand-up) through the gateway only. See docs/testing/TEST_PLAN.md
+// stand (make stand-up) through the gateway only. See docs/testing/TEST_INTEGRATION.md
 // and docs/testing/flows/ for the scenarios each file implements.
 package integration
 
