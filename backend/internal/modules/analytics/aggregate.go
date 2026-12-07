@@ -38,9 +38,13 @@ type productCollector struct {
 }
 
 func newCollector() *productCollector {
+	return newAggregateCollector("ra_product_", specs)
+}
+
+func newAggregateCollector(prefix string, metrics map[string][]string) *productCollector {
 	c := &productCollector{descriptions: map[string]*prometheus.Desc{}}
-	for name, labels := range specs {
-		c.descriptions[name] = prometheus.NewDesc("ra_product_"+name, "Product aggregate; UTC cohorts; user identifiers are never labels.", labels, nil)
+	for name, labels := range metrics {
+		c.descriptions[name] = prometheus.NewDesc(prefix+name, "Product aggregate; UTC cohorts; audience identifiers are never labels.", labels, nil)
 	}
 	return c
 }

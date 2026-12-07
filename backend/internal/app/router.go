@@ -56,7 +56,7 @@ func Router(d Deps) http.Handler {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:5173", "http://127.0.0.1:5173"},
 		AllowedMethods:   []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Authorization", "Content-Type"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Research-Action-ID", "X-Research-Session-ID", "X-Research-Guest-ID", "X-Research-Locale", "X-Research-Device"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))

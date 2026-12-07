@@ -1,6 +1,8 @@
 import { Outlet, useLocation } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { useAuthenticated } from '../../features/auth/token-storage';
+import { trackGuestPageView } from '../../shared/lib/analytics';
 import { useMobileViewport } from '../../shared/lib/use-mobile-layout';
 import { useTheme } from '../../shared/theme/theme-context';
 import { MobileNavigation } from './mobile-navigation';
@@ -11,6 +13,8 @@ export type { ThemeMode } from '../../shared/theme/theme-context';
 
 export function AppLayout() {
   const pathname = useLocation({ select: (location) => location.pathname });
+  const authenticated = useAuthenticated();
+  useEffect(() => { trackGuestPageView(pathname); }, [pathname, authenticated]);
   const isReader = pathname === '/reader' || pathname.startsWith('/reader/');
   const isChat = pathname.startsWith('/chat/');
   const isLibrary = pathname === '/library' || pathname.startsWith('/library/');

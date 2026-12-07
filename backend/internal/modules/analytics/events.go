@@ -47,10 +47,6 @@ func nullableUUID(value string) *uuid.UUID {
 // Bind records logical actions independently of HTTP retries. It never changes a business response.
 func Bind(pool *pgxpool.Pool) {
 	observability.SetObserver(func(op observability.Operation, stage string) {
-		user, err := uuid.Parse(op.UserID)
-		if err != nil || user == uuid.Nil {
-			return
-		}
 		ctx, cancel := context.WithTimeout(context.Background(), 750*time.Millisecond)
 		defer cancel()
 		at := op.StartedAt
@@ -60,6 +56,16 @@ func Bind(pool *pgxpool.Pool) {
 			kind = "action_finished"
 		}
 		e := Event{ActionID: uuid.MustParse(op.ID), SessionID: nullableUUID(op.SessionID), PaperID: nullableUUID(op.PaperID), ResultID: nullableUUID(op.ResultID), Type: kind, Feature: op.Feature, Outcome: op.Outcome, CacheHit: op.CacheHit, Locale: op.Locale, Device: op.Device, At: at}
+		user, err := uuid.Parse(op.UserID)
+		if err != nil || user == uuid.Nil {
+			guest := nullableUUID(op.GuestID)
+			if guest != nil {
+				if err := insertGuest(ctx, pool, *guest, op.GuestIsTest, e, "server"); err != nil {
+					log.Print("analytics: guest action metadata could not be saved")
+				}
+			}
+			return
+		}
 		if e.PaperID != nil {
 			e.ProjectID, _ = projectForPaper(ctx, pool, user, *e.PaperID)
 		}

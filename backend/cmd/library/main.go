@@ -31,6 +31,7 @@ func main() {
 	defer pool.Close()
 	analytics.Bind(pool)
 	analytics.StartAggregator(pool)
+	analytics.StartGuestAggregator(pool)
 	redisOptions, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
 		log.Fatal(err)
@@ -44,7 +45,7 @@ func main() {
 		httpx.JSON(w, 200, map[string]string{"status": "ok", "service": "library"})
 	})
 	r.Group(func(r chi.Router) {
-		r.Use(identity.MiddlewareFromGateway)
+		r.Use(identity.GuestOrAuthenticatedFromGateway)
 		library.API{Store: store}.Mount(r)
 		analytics.API{DB: pool, Limiter: &throttle.Limiter{Redis: rdb}}.Mount(r)
 	})

@@ -46,7 +46,7 @@ func testDB(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	_, file, _, _ := runtime.Caller(0)
-	for _, name := range []string{"011_observability.sql", "012_test_accounts.sql"} {
+	for _, name := range []string{"011_observability.sql", "012_test_accounts.sql", "014_guest_analytics.sql"} {
 		migration, err := os.ReadFile(filepath.Join(filepath.Dir(file), "../../../../migrations/", name))
 		if err != nil {
 			t.Fatal(err)

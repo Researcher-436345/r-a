@@ -50,7 +50,8 @@ def ratio(metric: str, numerator: str, denominator: str, group: str = "") -> str
 
 def build() -> list[dict]:
     overview = dashboard("ra-overview", "Odyssey · Общее состояние",
-        "Продуктовые показатели относятся к авторизованным пользователям и пересчитываются раз в 15 минут. "
+        "Первые продуктовые панели относятся к зарегистрированным пользователям и пересчитываются раз в 15 минут. "
+        "Гости показаны отдельно ниже: это браузеры со случайным ID, пересчёт раз в минуту. Тестовые гости исключены. "
         "Окна DAU/WAU/MAU — последние 1/7/30 суток. Retention и BRR считаются по зрелым когортам; "
         "нулевой знаменатель означает **недостаточно данных**. История начинается с подключения мониторинга.")
     stats = [
@@ -61,7 +62,7 @@ def build() -> list[dict]:
         ("D30 retention", ratio("ra_product_retention_users", 'period="d30",state="returned"', 'period="d30",state="eligible"'), "percentunit"),
         ("BRR7", ratio("ra_product_project_return_projects", 'period="7d",state="returned"', 'period="7d",state="eligible"'), "percentunit")]
     for i, (title, query, unit) in enumerate(stats): panel(overview, title, query, i * 4, 4, 4, 4, "stat", unit, "")
-    panel(overview, "Активная аудитория", 'max by (window)(ra_product_active_users)', 0, 8, legend="{{window}}")
+    panel(overview, "Зарегистрированные · активная аудитория", 'max by (window)(ra_product_active_users)', 0, 8, legend="{{window}}")
     panel(overview, "Retention по окнам", ratio("ra_product_retention_users", 'state="returned"', 'state="eligible"', "period"), 12, 8, unit="percentunit", legend="{{period}}")
     panel(overview, "Доступность проверяемых сценариев", 'probe_success{job="probes"}', 0, 16, legend="{{instance}}")
     alerts = panel(overview, "Активные алерты", 'sum(ALERTS{alertstate="firing"}) or vector(0)', 12, 16,
@@ -85,7 +86,22 @@ def build() -> list[dict]:
         "renameByName": {"alertname": "Алерт", "severity": "Важность", "sort": "Сортировка", "service": "Сервис"},
     }}]
 
+    guest_stats = [
+        ("Гости · DAU", 'max(ra_guest_active_browsers{window="1d"})'),
+        ("Гости · WAU", 'max(ra_guest_active_browsers{window="7d"})'),
+        ("Гости · MAU", 'max(ra_guest_active_browsers{window="30d"})'),
+        ("Гости · сессии за 7 дней", 'max(ra_guest_sessions{window="7d"})'),
+        ("Гости · открытия статей за 7 дней", 'max(ra_guest_paper_opens{window="7d"})'),
+        ("Гости · с результатом за 7 дней", 'max(ra_guest_value_browsers{window="7d"})'),
+    ]
+    for i, (title, query) in enumerate(guest_stats):
+        panel(overview, title, query, i * 4, 31, 4, 4, "stat", legend="",
+            description="Гостевой браузер без авторизации. Очистка данных браузера создаёт нового гостя. Локальные проверки исключены.")
+    panel(overview, "Гости · активные браузеры", 'max by(window)(ra_guest_active_browsers)', 0, 35, legend="{{window}}")
+    panel(overview, "Гости · просмотры страниц за 7 дней", 'max by(source)(ra_guest_page_views{window="7d"})', 12, 35, legend="{{source}}")
+
     product = dashboard("ra-product", "Odyssey · Продукт и воронки",
+        "Панели без пометки «Гости» относятся к зарегистрированным пользователям. Гостевые браузеры показаны отдельно внизу; история начинается с включения гостевого учёта. "
         "Использование функции — просмотр готового результата; генерация и кэш считаются отдельно. Повторы HTTP дедуплицируются. "
         "Активация — результат за первые 7 суток. D7/D30 — возврат в конкретный день; W1=дни 1–7, W2=8–14, W4=22–28. "
         "Для retention берём последние 30 полностью наблюдавшихся дневных когорт. Системные папки исключены из проектов. "
@@ -112,6 +128,25 @@ def build() -> list[dict]:
     panel(product, "Давность пересчёта", 'time()-max(ra_product_aggregation_last_success_timestamp_seconds)', 12, 56, 6, 4, "stat", "s", "")
     panel(product, "Сбор событий начат", '1000*max(ra_product_tracking_started_timestamp_seconds)', 18, 56, 6, 4, "stat", "dateTimeAsIso", "")
     panel(product, "Действий с итогом на MAU за 30 дней", 'sum by(feature)(max by(feature,outcome)(ra_product_action_results{outcome=~"success|failed|cancelled"})) / scalar(max(ra_product_active_users{window="30d"}))', 0, 60, 24, 8, kind="bargauge", legend="{{feature}}", description="Логические действия с известным итогом; повторы HTTP дедуплицированы. Ожидание подготовки обзора и действия без завершения исключены. Просмотры готовых результатов и обращения к LLM показаны отдельно.")
+
+    for i, (title, query) in enumerate(guest_stats[:3]):
+        panel(product, title, query, i * 6, 68, 6, 4, "stat", legend="")
+    panel(product, "Гости · браузеров с начала учёта", 'max(ra_guest_known_browsers)', 18, 68, 6, 4, "stat", legend="",
+        description="Случайный ID сохраняется в браузере. Это число браузеров, а не установленных личностей; вход в аккаунт переключает учёт без объединения истории.")
+    panel(product, "Гости · сессии", 'max by(window)(ra_guest_sessions)', 0, 72, legend="{{window}}")
+    panel(product, "Гости · открытия PDF статей", 'max by(window)(ra_guest_paper_opens)', 12, 72, legend="{{window}}",
+        description="PDF готов и открыт в видимой части интерфейса. Просмотры страницы статьи без открытия PDF учитываются отдельно.")
+    panel(product, "Гости · браузеры по функциям за 30 дней", 'max by(feature)(ra_guest_feature_browsers)', 0, 80, kind="bargauge", legend="{{feature}}")
+    panel(product, "Гости · использования функций за 30 дней", 'max by(feature)(ra_guest_feature_uses)', 12, 80, kind="bargauge", legend="{{feature}}",
+        description="Просмотры готовых результатов. Функции, требующие входа, остаются недоступными гостям.")
+    panel(product, "Гости · D7 / D30 retention", ratio("ra_guest_retention_browsers", 'state="returned"', 'state="eligible"', "period"), 0, 88, unit="percentunit", legend="{{period}}",
+        description="Возврат того же браузера в конкретный день после первого появления. Только полностью наблюдавшиеся когорты; до их созревания — «Нет данных».")
+    panel(product, "Гости · размеры когорт retention", 'max by(period,state)(ra_guest_retention_browsers)', 12, 88, legend="{{period}} · {{state}}")
+    panel(product, "Гости · итоги серверных действий за 30 дней", 'max by(feature,outcome)(ra_guest_action_results)', 0, 96, legend="{{feature}} · {{outcome}}",
+        description="Итог фиксирует сервер, клиент не может отправить action_finished. Учитываются доступные гостям функции, в том числе перевод.")
+    panel(product, "Гости · просмотры страниц за 30 дней", 'max by(source)(ra_guest_page_views{window="30d"})', 12, 96, legend="{{source}}")
+    panel(product, "Гости · давность пересчёта", 'time()-max(ra_guest_aggregation_last_success_timestamp_seconds)', 0, 104, 12, 4, "stat", "s", "")
+    panel(product, "Гости · сбор событий начат", '1000*max(ra_guest_tracking_started_timestamp_seconds)', 12, 104, 12, 4, "stat", "dateTimeAsIso", "")
 
     reliable = dashboard("ra-reliability", "Odyssey · Надёжность приложения",
         "Итог SSE определяется по done/error, а не по HTTP 200. Время до первого содержимого исключает сообщения прогресса. "

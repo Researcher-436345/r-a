@@ -99,6 +99,18 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Теряются продуктовые события при записи в БД"
+      - alert: GuestAggregationStale
+        expr: time() - ra_guest_aggregation_last_success_timestamp_seconds > 300
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Гостевые показатели не пересчитывались более пяти минут"
+      - alert: GuestAggregationMissing
+        expr: absent(ra_guest_aggregation_last_success_timestamp_seconds)
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Нет успешного расчёта гостевой аналитики"
   - name: capacity
     rules:
       - alert: DiskSpaceLow

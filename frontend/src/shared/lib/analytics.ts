@@ -2,7 +2,7 @@ import { getAccessToken } from '../../features/auth/token-storage';
 import { API_URL } from '../api/base-url';
 
 export type ResearchFeature = 'summary' | 'translation' | 'chat' | 'explanation' | 'search' | 'deep_research';
-type EventType = 'project_opened' | 'paper_opened' | 'paper_saved' | 'note_created' | 'result_viewed' | 'result_copied' | 'feedback';
+type EventType = 'page_viewed' | 'project_opened' | 'paper_opened' | 'paper_saved' | 'note_created' | 'result_viewed' | 'result_copied' | 'feedback';
 interface AnalyticsEvent {
   client_at?: string;
   action_id: string;
@@ -30,6 +30,8 @@ let retryDelay = 1000;
 let session = { id: '', owner: '', activeAt: 0 };
 let attribution: string | undefined;
 let initialized = false;
+let guestId = '';
+let lastGuestPage = '';
 
 export function analyticsUUID(): string {
   const bytes = new Uint8Array(16);
@@ -40,18 +42,35 @@ export function analyticsUUID(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 function owner(): string {
-  try { return String(JSON.parse(atob((getAccessToken() ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? ''); }
-  catch { return ''; }
+  const token = getAccessToken();
+  if (token) {
+    try { return String(JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub ?? ''); }
+    catch { return ''; }
+  }
+  if (!guestId) {
+    try {
+      const saved = localStorage.getItem('research.analytics.guest');
+      if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) guestId = saved;
+    } catch { /* Storage restrictions do not interrupt research. */ }
+    guestId ||= analyticsUUID();
+    try { localStorage.setItem('research.analytics.guest', guestId); } catch { /* In-memory identity only. */ }
+  }
+  return `guest:${guestId}`;
 }
 function enabled() {
-  return Boolean(getAccessToken()) && import.meta.env.VITE_ENABLE_ANALYTICS !== 'false'
+  return import.meta.env.VITE_ENABLE_ANALYTICS !== 'false'
     && (!import.meta.env.DEV || import.meta.env.VITE_ANALYTICS_IN_DEV === 'true');
 }
 function sessionId(): string {
   const now = Date.now(); const user = owner();
   try {
     const saved = JSON.parse(localStorage.getItem('research.analytics.session') ?? 'null');
-    if (saved && saved.owner === user && now - saved.activeAt < 30 * 60_000) session = saved;
+    if (saved && saved.owner === user && now - saved.activeAt < 30 * 60_000) {
+      if (session.owner !== saved.owner || session.id !== saved.id) {
+        views.clear(); results.clear(); attribution = undefined;
+      }
+      session = saved;
+    }
   } catch { /* Storage restrictions do not interrupt research. */ }
   if (!session.id || session.owner !== user || now - session.activeAt >= 30 * 60_000) {
     session = { id: analyticsUUID(), owner: user, activeAt: now };
@@ -77,15 +96,20 @@ function schedule(delay = 1000) {
 async function flush() {
   if (sending || !queue.length) return;
   const token = getAccessToken();
-  if (!token || !enabled()) { queue = []; return; }
+  if (!enabled()) { queue = []; return; }
   const currentOwner = owner();
+  if (!currentOwner) { queue = []; return; }
   queue = queue.filter(item => item.owner === currentOwner);
   if (!queue.length) return;
   const batch = queue.splice(0, 20); sending = true;
   try {
-    const response = await fetch(`${API_URL}/analytics/events`, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ events: batch.map(item => item.event) }), keepalive: true, credentials: 'omit',
+    const guest = currentOwner.startsWith('guest:');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (!guest) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${API_URL}/analytics/${guest ? 'guest/' : ''}events`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ ...(guest ? { guest_id: currentOwner.slice(6) } : {}), events: batch.map(item => item.event) }),
+      keepalive: true, credentials: 'omit',
     });
     if (response.status === 401 || response.status === 429 || response.status >= 500) throw new Error('analytics unavailable');
     // Invalid/expired events are dropped rather than triggering login or blocking the UI.
@@ -98,7 +122,10 @@ async function flush() {
 }
 export function initializeAnalytics() {
   if (initialized) return; initialized = true;
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flush();
+    else trackGuestPageView(location.pathname);
+  });
   window.addEventListener('pagehide', () => { void flush(); });
   document.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target : null;
@@ -116,6 +143,7 @@ export function initializeAnalytics() {
 }
 function emit(type: EventType, data: Partial<AnalyticsEvent> = {}) {
   if (!enabled()) return;
+  if (!getAccessToken() && !['page_viewed', 'paper_opened', 'result_viewed', 'result_copied'].includes(type)) return;
   initializeAnalytics();
   const sid = sessionId();
   const event: AnalyticsEvent = { action_id: analyticsUUID(), session_id: sid, event_type: type, locale: locale(), client_at: new Date().toISOString(),
@@ -128,6 +156,7 @@ function emit(type: EventType, data: Partial<AnalyticsEvent> = {}) {
   if (queue.length > 100) queue.shift(); schedule();
 }
 export function trackingHeaders(path: string, method: string, body: unknown, headers: Headers): Action | undefined {
+  if (!enabled() && !getAccessToken()) return undefined;
   initializeAnalytics();
   if (method.toUpperCase() !== 'POST') return undefined;
   const match = path.match(/^\/papers\/([0-9a-f-]{36})\/(summary|translate|chat|explain)(?:\?|$)/i);
@@ -137,6 +166,7 @@ export function trackingHeaders(path: string, method: string, body: unknown, hea
   if (!feature) return undefined;
   const action: Action = { id: headers.get('X-Research-Action-ID') || analyticsUUID(), feature, paperId, sessionId: sessionId(), owner: owner() };
   headers.set('X-Research-Action-ID', action.id); headers.set('X-Research-Session-ID', action.sessionId);
+  if (enabled() && action.owner.startsWith('guest:')) headers.set('X-Research-Guest-ID', action.owner.slice(6));
   headers.set('X-Research-Locale', locale()); headers.set('X-Research-Device', matchMedia('(max-width: 820px)').matches ? 'mobile' : 'desktop');
   return action;
 }
@@ -179,6 +209,14 @@ export function trackNavigation(type: 'paper_opened' | 'project_opened', id: str
   const sid = sessionId(); const key = `${type}:${sid}:${new Date().toISOString().slice(0, 10)}:${id}`;
   if (views.has(key)) return; views.set(key, id);
   emit(type, type === 'paper_opened' ? { paper_id: id } : { project_id: id });
+}
+export function trackGuestPageView(pathname: string) {
+  if (!enabled() || getAccessToken() || document.visibilityState !== 'visible') return;
+  if (pathname !== '/' && !pathname.startsWith('/reader/')) return;
+  const key = `${owner()}:${sessionId()}:${pathname}`;
+  if (key === lastGuestPage) return;
+  lastGuestPage = key;
+  emit('page_viewed');
 }
 export function trackMutation(path: string, method: string, body: unknown, result: unknown) {
   const paper = path.match(/^\/library\/([0-9a-f-]{36})(?:\?|$)/i);

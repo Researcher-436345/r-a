@@ -74,6 +74,7 @@ func Handler(cfg config.Config) http.Handler {
 				return
 			}
 			r.Header.Set(identity.UserIDHeader, id.String())
+			r.Header.Del("X-Research-Guest-ID")
 		}
 
 		switch {
@@ -85,7 +86,7 @@ func Handler(cfg config.Config) http.Handler {
 			paperSubresource(path, "summary") ||
 			paperSubresource(path, "translate"):
 			assistantProxy.ServeHTTP(w, r)
-		case strings.HasPrefix(path, "/library") || path == "/analytics/events":
+		case strings.HasPrefix(path, "/library") || path == "/analytics/events" || path == "/analytics/guest/events":
 			libraryProxy.ServeHTTP(w, r)
 		case strings.HasPrefix(path, "/feed"):
 			feedProxy.ServeHTTP(w, r)
@@ -105,7 +106,7 @@ func Handler(cfg config.Config) http.Handler {
 	root = cors.Handler(cors.Options{
 		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Authorization", "Content-Type", "Accept", "X-Research-Action-ID", "X-Research-Session-ID", "X-Research-Locale", "X-Research-Device"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "Accept", "X-Research-Action-ID", "X-Research-Session-ID", "X-Research-Guest-ID", "X-Research-Locale", "X-Research-Device"},
 		ExposedHeaders:   []string{"X-Research-Action-ID"},
 		AllowCredentials: true,
 		MaxAge:           300,

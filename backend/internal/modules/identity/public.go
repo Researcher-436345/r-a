@@ -1,9 +1,12 @@
 package identity
 
 import (
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/centraluniversity/researcher/internal/platform/observability"
 	"github.com/google/uuid"
 )
 
@@ -11,6 +14,9 @@ import (
 // Public paper handlers still enforce access to public documents only.
 func IsPublicRequest(r *http.Request) bool {
 	path := r.URL.Path
+	if r.Method == http.MethodPost && path == "/analytics/guest/events" {
+		return true
+	}
 	if r.Method == http.MethodGet && (path == "/feed/trending" || path == "/feed/preview") {
 		return true
 	}
@@ -34,6 +40,7 @@ func IsPublicRequest(r *http.Request) bool {
 func (a API) GuestOrAuthenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if IsPublicRequest(r) && r.Header.Get("Authorization") == "" {
+			bindGuest(r)
 			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), uuid.Nil)))
 			return
 		}
@@ -44,9 +51,29 @@ func (a API) GuestOrAuthenticated(next http.Handler) http.Handler {
 func GuestOrAuthenticatedFromGateway(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if IsPublicRequest(r) && r.Header.Get(UserIDHeader) == "" {
+			bindGuest(r)
 			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), uuid.Nil)))
 			return
 		}
 		MiddlewareFromGateway(next).ServeHTTP(w, r)
 	})
+}
+
+func bindGuest(r *http.Request) {
+	id, err := uuid.Parse(r.Header.Get(observability.GuestHeader))
+	if err == nil && id != uuid.Nil {
+		observability.BindGuest(r.Context(), id.String(), IsDevelopmentRequest(r))
+	}
+}
+
+// Local frontend checks are retained for diagnosis but excluded from guest product metrics.
+func IsDevelopmentRequest(r *http.Request) bool {
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil {
+		return false
+	}
+	host := origin.Hostname()
+	ip := net.ParseIP(host)
+
+	return host == "localhost" || (ip != nil && ip.IsLoopback())
 }

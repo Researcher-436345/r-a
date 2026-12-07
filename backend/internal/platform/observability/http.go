@@ -16,12 +16,15 @@ import (
 
 const ActionHeader = "X-Research-Action-ID"
 const SessionHeader = "X-Research-Session-ID"
+const GuestHeader = "X-Research-Guest-ID"
 
 type operationKey struct{}
 
 // Operation contains metadata only: prompts, answers, tokens and IPs are never copied here.
 type Operation struct {
 	InputSource                                         string
+	GuestID                                             string
+	GuestIsTest                                         bool
 	ID, UserID, SessionID, PaperID, ProjectID, ResultID string
 	Feature, Locale, Device, Source, Outcome            string
 	CacheHit                                            bool
@@ -38,7 +41,7 @@ func notify(op *Operation, stage string) {
 	observer.RLock()
 	fn := observer.fn
 	observer.RUnlock()
-	if fn != nil && op.UserID != "" {
+	if fn != nil && (op.UserID != "" || op.GuestID != "") {
 		fn(*op, stage)
 	}
 }
@@ -46,6 +49,15 @@ func notify(op *Operation, stage string) {
 func BindUser(ctx context.Context, id string) {
 	if op, ok := ctx.Value(operationKey{}).(*Operation); ok && op.UserID == "" && id != "" && id != uuid.Nil.String() {
 		op.UserID = id
+		op.GuestID = ""
+		notify(op, "started")
+	}
+}
+
+func BindGuest(ctx context.Context, id string, isTest bool) {
+	if op, ok := ctx.Value(operationKey{}).(*Operation); ok && op.UserID == "" && op.GuestID == "" && canonicalUUID(id) != "" {
+		op.GuestID = id
+		op.GuestIsTest = isTest
 		notify(op, "started")
 	}
 }

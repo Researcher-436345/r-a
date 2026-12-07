@@ -14,8 +14,10 @@ import (
 func TestGuestAccessBoundary(t *testing.T) {
 	const paper = "/papers/7a6d0d82-a527-4ab2-abd3-7d16f925ce13"
 	var forwardedUser string
+	var forwardedGuest string
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		forwardedUser = r.Header.Get(identity.UserIDHeader)
+		forwardedGuest = r.Header.Get("X-Research-Guest-ID")
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer upstream.Close()
@@ -33,6 +35,10 @@ func TestGuestAccessBoundary(t *testing.T) {
 		{"GET", "/feed/preview?arxiv_id=2609.12345", 204},
 		{"POST", "/feed/preview?arxiv_id=2609.12345", 401},
 		{"POST", "/papers/arxiv/open", 204},
+		{"POST", "/analytics/guest/events", 204},
+		{"GET", "/analytics/guest/events", 401},
+		{"POST", "/analytics/events", 401},
+		{"POST", "/analytics/guest/events/extra", 401},
 		{"GET", paper, 204},
 		{"GET", paper + "/pdf", 204},
 		{"GET", paper + "/pdf-url", 204},
@@ -87,9 +93,10 @@ func TestGuestAccessBoundary(t *testing.T) {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set("Authorization", "Bearer "+token)
 		r.Header.Set(identity.UserIDHeader, uuid.NewString())
+		r.Header.Set("X-Research-Guest-ID", uuid.NewString())
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
-		if w.Code != 204 || forwardedUser != user.String() {
+		if w.Code != 204 || forwardedUser != user.String() || forwardedGuest != "" {
 			t.Fatalf("authenticated request %s: status=%d user=%q", path, w.Code, forwardedUser)
 		}
 	}

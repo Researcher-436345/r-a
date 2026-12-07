@@ -76,7 +76,7 @@ export function ReaderPage() {
   const [folderError, setFolderError] = useState<string | null>(null);
   const [pdfState, setPdfState] = useState<PdfViewState>({ kind: 'idle' });
   useEffect(() => {
-    if (authenticated && paperId && pdfState.kind === 'ready' && (!isMobile || mobilePanel === 'document')) trackNavigation('paper_opened', paperId);
+    if (paperId && pdfState.kind === 'ready' && (!isMobile || mobilePanel === 'document')) trackNavigation('paper_opened', paperId);
   }, [authenticated, paperId, pdfState.kind, isMobile, mobilePanel]);
   /** Bumped to re-run PDF loading (retry, or after find-fulltext queued a download). */
   const [pdfAttempt, setPdfAttempt] = useState(0);

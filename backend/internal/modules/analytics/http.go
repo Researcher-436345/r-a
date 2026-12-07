@@ -19,7 +19,10 @@ type API struct {
 	Limiter *throttle.Limiter
 }
 
-func (a API) Mount(r chi.Router) { r.Post("/analytics/events", a.events) }
+func (a API) Mount(r chi.Router) {
+	r.Post("/analytics/events", a.events)
+	r.Post("/analytics/guest/events", a.guestEvents)
+}
 func (a API) events(w http.ResponseWriter, r *http.Request) {
 	user := identity.UserID(r)
 	if user == uuid.Nil {

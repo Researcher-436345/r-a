@@ -3,6 +3,7 @@ package observability
 var knownRoutes = map[string]bool{
 	"/":                            true,
 	"/analytics/events":            true,
+	"/analytics/guest/events":      true,
 	"/annotations/{id}":            true,
 	"/assistant/models":            true,
 	"/auth/forgot-password":        true,
