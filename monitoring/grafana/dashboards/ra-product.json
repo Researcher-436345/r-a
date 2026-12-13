@@ -27,7 +27,389 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Панели без пометки «Гости» относятся к зарегистрированным пользователям. Гостевые браузеры показаны отдельно внизу; история начинается с включения гостевого учёта. Использование функции — просмотр готового результата; генерация и кэш считаются отдельно. Повторы HTTP дедуплицируются. Активация — результат за первые 7 суток. D7/D30 — возврат в конкретный день; W1=дни 1–7, W2=8–14, W4=22–28. Для retention берём последние 30 полностью наблюдавшихся дневных когорт. Системные папки исключены из проектов. BRR — содержательный возврат на другой день. Конверсии поиска имеют полное 7-дневное окно после завершения. Открытие и сохранение — независимые конверсии: статью можно сохранить прямо из ответа."
+        "content": "Регистрации учитываются по дате создания аккаунта. Для retention здесь берём 30 последних дат регистрации с полным периодом наблюдения. В «Общем состоянии» показана вся история. D7 и D30 означают возврат в конкретный день, W1 — в дни 1–7, W2 — 8–14, W4 — 22–28. Активация — просмотр результата за первые 7 суток. BRR — возврат к проекту в другой день. Гости показаны отдельно внизу."
+      }
+    },
+    {
+      "id": 37,
+      "title": "Регистраций всего",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_registered_users)",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 38,
+      "title": "Новые за 24 ч",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"1d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 39,
+      "title": "Новые за 7 дней",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"7d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 40,
+      "title": "Новые за 30 дней",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"30d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 41,
+      "title": "Retention D7 · последние 30 групп",
+      "description": "Активность ровно на 7-й календарный день после регистрации по UTC. Берём регистрации за 30 последних дат, для которых полностью прошёл день возврата. Каждая дата регистрации образует одну группу.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_retention_users{period=\"d7\",state=\"returned\"}) / (max(ra_product_retention_users{period=\"d7\",state=\"eligible\"}) > 0)",
+          "legendFormat": "Доля",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(ra_product_retention_users{period=\"d7\",state=\"returned\"})",
+          "legendFormat": "Вернулись",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "max(ra_product_retention_users{period=\"d7\",state=\"eligible\"})",
+          "legendFormat": "Учтено",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false
+      }
+    },
+    {
+      "id": 42,
+      "title": "Retention D30 · последние 30 групп",
+      "description": "Активность ровно на 30-й календарный день после регистрации по UTC. Берём регистрации за 30 последних дат, для которых полностью прошёл день возврата. Каждая дата регистрации образует одну группу.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_retention_users{period=\"d30\",state=\"returned\"}) / (max(ra_product_retention_users{period=\"d30\",state=\"eligible\"}) > 0)",
+          "legendFormat": "Доля",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(ra_product_retention_users{period=\"d30\",state=\"returned\"})",
+          "legendFormat": "Вернулись",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "max(ra_product_retention_users{period=\"d30\",state=\"eligible\"})",
+          "legendFormat": "Учтено",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false
       }
     },
     {
@@ -41,7 +423,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -91,7 +473,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 4,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -141,7 +523,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -191,7 +573,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 4,
+        "y": 12,
         "w": 6,
         "h": 4
       },
@@ -241,7 +623,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -291,7 +673,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -341,7 +723,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -390,7 +772,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -439,7 +821,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -488,7 +870,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -537,7 +919,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -586,7 +968,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 32,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -635,7 +1017,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 48,
         "w": 12,
         "h": 8
       },
@@ -684,7 +1066,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 48,
         "w": 12,
         "h": 8
       },
@@ -733,7 +1115,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 8
       },
@@ -782,7 +1164,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 8
       },
@@ -842,7 +1224,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 64,
         "w": 6,
         "h": 4
       },
@@ -892,7 +1274,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 56,
+        "y": 64,
         "w": 6,
         "h": 4
       },
@@ -942,7 +1324,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 64,
         "w": 6,
         "h": 4
       },
@@ -992,7 +1374,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 56,
+        "y": 64,
         "w": 6,
         "h": 4
       },
@@ -1042,7 +1424,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 68,
         "w": 24,
         "h": 8
       },
@@ -1092,7 +1474,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 76,
         "w": 6,
         "h": 4
       },
@@ -1142,7 +1524,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 68,
+        "y": 76,
         "w": 6,
         "h": 4
       },
@@ -1192,7 +1574,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 68,
+        "y": 76,
         "w": 6,
         "h": 4
       },
@@ -1242,7 +1624,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 68,
+        "y": 76,
         "w": 6,
         "h": 4
       },
@@ -1292,7 +1674,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 72,
+        "y": 80,
         "w": 12,
         "h": 8
       },
@@ -1341,7 +1723,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 72,
+        "y": 80,
         "w": 12,
         "h": 8
       },
@@ -1390,7 +1772,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 88,
         "w": 12,
         "h": 8
       },
@@ -1440,7 +1822,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 80,
+        "y": 88,
         "w": 12,
         "h": 8
       },
@@ -1490,7 +1872,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -1539,7 +1921,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 88,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -1588,7 +1970,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 96,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -1637,7 +2019,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 96,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -1686,7 +2068,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 104,
+        "y": 112,
         "w": 12,
         "h": 4
       },
@@ -1736,7 +2118,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 104,
+        "y": 112,
         "w": 12,
         "h": 4
       },

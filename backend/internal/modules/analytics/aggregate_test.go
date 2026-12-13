@@ -153,7 +153,8 @@ func TestNoMatureCohortHasZeroDenominatorAndNoInventedLatency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sampleValue(t, samples, "retention_users", "d30", "eligible") != 0 {
+	if sampleValue(t, samples, "retention_users", "d30", "eligible") != 0 ||
+		sampleValue(t, samples, "retention_all_users", "d30", "eligible") != 0 {
 		t.Fatal("empty cohort is not empty")
 	}
 	for _, s := range samples {
@@ -162,6 +163,71 @@ func TestNoMatureCohortHasZeroDenominatorAndNoInventedLatency(t *testing.T) {
 		}
 	}
 }
+
+func TestRegistrationWindowsAndObservableReturnDays(t *testing.T) {
+	pool := testDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)
+	started := now.AddDate(0, 0, -45)
+	if _, err := pool.Exec(ctx, `UPDATE analytics_settings SET started_at = $1`, started); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, account := range []struct {
+		ageDays int
+		returns []int
+	}{
+		{100, nil},         // Both return days predate tracking.
+		{52, []int{7, 30}}, // D7 was only partially observed, D30 was complete.
+		{51, []int{7}},     // Signed up before tracking, both days fully observable.
+		{42, []int{8}},     // Outside the recent D7 cohorts, returned a day late.
+		{30, []int{30}},    // Today's D30 is still incomplete.
+		{8, []int{7, 7}},   // Two actions on the same day count as one return.
+		{7, []int{7}},      // Today's D7 is still incomplete.
+		{1, nil},
+		{-1, nil}, // Beyond the snapshot.
+	} {
+		id := uuid.New()
+		created := now.AddDate(0, 0, -account.ageDays)
+		if _, err := pool.Exec(ctx, `INSERT INTO users(id,created_at) VALUES($1,$2)`, id, created); err != nil {
+			t.Fatal(err)
+		}
+		for _, day := range account.returns {
+			event := Event{ActionID: uuid.New(), Type: "paper_opened", At: created.AddDate(0, 0, day)}
+			if err := insert(ctx, pool, id, event, "client"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	samples, err := Aggregate(ctx, pool, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		metric string
+		labels []string
+		want   float64
+	}{
+		{"registered_users", nil, 8},
+		{"new_registrations", []string{"1d"}, 1},
+		{"new_registrations", []string{"7d"}, 2},
+		{"new_registrations", []string{"30d"}, 4},
+		{"retention_all_users", []string{"d7", "eligible"}, 4},
+		{"retention_all_users", []string{"d7", "returned"}, 2},
+		{"retention_all_users", []string{"d30", "eligible"}, 3},
+		{"retention_all_users", []string{"d30", "returned"}, 1},
+		{"retention_users", []string{"d7", "eligible"}, 2},
+		{"retention_users", []string{"d7", "returned"}, 1},
+		{"retention_users", []string{"d30", "eligible"}, 1},
+		{"retention_users", []string{"d30", "returned"}, 0},
+	} {
+		if got := sampleValue(t, samples, check.metric, check.labels...); got != check.want {
+			t.Errorf("%s %v = %v, want %v", check.metric, check.labels, got, check.want)
+		}
+	}
+}
+
 func TestClientCannotForgeServerOutcomes(t *testing.T) {
 	for _, kind := range []string{"action_started", "action_finished", "unknown"} {
 		if ValidateClient(Event{ActionID: uuid.New(), Type: kind}) {

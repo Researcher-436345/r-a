@@ -17,9 +17,11 @@ var aggregationErrors = promauto.NewCounter(prometheus.CounterOpts{Name: "ra_pro
 
 var specs = map[string][]string{
 	"tracking_started_timestamp_seconds": {}, "aggregation_last_success_timestamp_seconds": {},
-	"registered_users": {}, "active_users": {"window"}, "value_users": {"window"},
+	"registered_users": {}, "new_registrations": {"window"},
+	"active_users": {"window"}, "value_users": {"window"},
 	"activation_users": {"state"}, "time_to_first_value_seconds": {"quantile"},
-	"retention_users": {"period", "state"}, "project_return_projects": {"period", "state"},
+	"retention_users": {"period", "state"}, "retention_all_users": {"period", "state"},
+	"project_return_projects":     {"period", "state"},
 	"project_activation_projects": {"state"}, "feature_users": {"feature"}, "feature_uses": {"feature"},
 	"feature_usage_quantile": {"feature", "quantile"}, "action_results": {"feature", "outcome"},
 	"search_funnel_actions": {"feature", "stage"}, "feedback_results": {"feedback"}, "result_actions": {"action"},
@@ -100,12 +102,21 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 		samples = append(samples, Sample{Name: name, Value: value, Labels: labels})
 	}
 	var started time.Time
-	var registered float64
-	if err = tx.QueryRow(ctx, `SELECT started_at,(SELECT count(*)::float8 FROM analytics_product_users) FROM analytics_settings WHERE singleton`).Scan(&started, &registered); err != nil {
-		return nil, err
+	var registered, newDay, newWeek, newMonth float64
+	err = tx.QueryRow(ctx, `SELECT s.started_at, count(u.id),
+		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '1 day'),
+		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '7 days'),
+		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '30 days')
+		FROM analytics_settings s LEFT JOIN analytics_product_users u ON u.created_at <= $1
+		WHERE s.singleton GROUP BY s.started_at`, now).Scan(&started, &registered, &newDay, &newWeek, &newMonth)
+	if err != nil {
+		return nil, fmt.Errorf("registrations: %w", err)
 	}
 	add("tracking_started_timestamp_seconds", float64(started.Unix()))
 	add("registered_users", registered)
+	add("new_registrations", newDay, "1d")
+	add("new_registrations", newWeek, "7d")
+	add("new_registrations", newMonth, "30d")
 	for _, window := range []struct {
 		name string
 		days int
@@ -142,25 +153,41 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 	if p90 != nil {
 		add("time_to_first_value_seconds", *p90, "0.9")
 	}
-	rows, err := tx.Query(ctx, `WITH periods(name,first_day,last_day) AS(VALUES('d7',7,7),('d30',30,30),('w1',1,7),('w2',8,14),('w4',22,28)), cohorts AS(
-	 SELECT p.*,u.id,u.created_at::date AS cohort_date FROM periods p JOIN analytics_product_users u ON u.created_at >= $2
-	 AND u.created_at::date BETWEEN ($1::timestamptz::date-p.last_day-30) AND ($1::timestamptz::date-p.last_day-1)
-	) SELECT p.name,count(c.id)::float8,count(c.id) FILTER(WHERE EXISTS(
-	 SELECT 1 FROM analytics_product_events e WHERE e.user_id=c.id AND e.event_type IN ('action_started','result_viewed','project_opened','paper_opened','paper_saved','note_created')
-	 AND e.occurred_at::date BETWEEN c.cohort_date+c.first_day AND c.cohort_date+c.last_day
-	))::float8 FROM periods p LEFT JOIN cohorts c ON c.name=p.name GROUP BY p.name`, now, started)
+	// A registration can predate tracking if its entire return day was observable.
+	// Keep the existing 30-cohort series comparable with its historical snapshots.
+	rows, err := tx.Query(ctx, `WITH periods(name, first_day, last_day, all_time) AS (VALUES
+		('d7',7,7,false), ('d30',30,30,false), ('w1',1,7,false), ('w2',8,14,false), ('w4',22,28,false),
+		('d7',7,7,true), ('d30',30,30,true)
+	)
+	SELECT p.name, p.all_time, count(u.id), count(u.id) FILTER (WHERE EXISTS (
+		SELECT 1 FROM analytics_product_events e
+		WHERE e.user_id = u.id
+		  AND e.event_type IN ('action_started','result_viewed','project_opened','paper_opened','paper_saved','note_created')
+		  AND e.occurred_at >= u.created_at::date + p.first_day
+		  AND e.occurred_at < u.created_at::date + p.last_day + 1
+	))
+	FROM periods p LEFT JOIN analytics_product_users u
+	  ON u.created_at::date + p.last_day < $1::timestamptz::date
+	 AND CASE WHEN p.all_time THEN (u.created_at::date + p.first_day)::timestamptz >= $2
+	          ELSE u.created_at >= $2 AND u.created_at::date + p.last_day >= $1::timestamptz::date - 30 END
+	GROUP BY p.name, p.all_time`, now, started)
 	if err != nil {
 		return nil, fmt.Errorf("retention: %w", err)
 	}
 	for rows.Next() {
 		var period string
+		var allTime bool
 		var total, returned float64
-		if err = rows.Scan(&period, &total, &returned); err != nil {
+		if err = rows.Scan(&period, &allTime, &total, &returned); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		add("retention_users", total, period, "eligible")
-		add("retention_users", returned, period, "returned")
+		metric := "retention_users"
+		if allTime {
+			metric = "retention_all_users"
+		}
+		add(metric, total, period, "eligible")
+		add(metric, returned, period, "returned")
 	}
 	err = rows.Err()
 	rows.Close()

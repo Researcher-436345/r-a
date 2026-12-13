@@ -27,12 +27,12 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Первые продуктовые панели относятся к зарегистрированным пользователям и пересчитываются раз в 15 минут. Гости показаны отдельно ниже: это браузеры со случайным ID, пересчёт раз в минуту. Тестовые гости исключены. Окна DAU/WAU/MAU — последние 1/7/30 суток. Retention и BRR считаются по зрелым когортам; нулевой знаменатель означает **недостаточно данных**. История начинается с подключения мониторинга."
+        "content": "Регистрации считаются по дате создания аккаунта, включая аккаунты до запуска мониторинга. Новые регистрации и активность показаны за последние 1, 7 и 30 суток. Карточки D7 и D30 учитывают всех, чей день возврата мы наблюдали целиком. Показатели аккаунтов обновляются раз в 15 минут, гостевых браузеров — раз в минуту."
       }
     },
     {
-      "id": 2,
-      "title": "Пользователи с результатом за 7 дней",
+      "id": 21,
+      "title": "Регистраций всего",
       "description": "",
       "type": "stat",
       "datasource": {
@@ -42,7 +42,207 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_registered_users)",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 22,
+      "title": "Новые за 24 ч",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"1d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 23,
+      "title": "Новые за 7 дней",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"7d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 24,
+      "title": "Новые за 30 дней",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_new_registrations{window=\"30d\"})",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "title": "С результатом за 7 дней",
+      "description": "",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -90,9 +290,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 4,
-        "y": 4,
-        "w": 4,
+        "x": 6,
+        "y": 8,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -140,9 +340,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 8,
-        "y": 4,
-        "w": 4,
+        "x": 12,
+        "y": 8,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -181,106 +381,6 @@
       }
     },
     {
-      "id": 5,
-      "title": "D7 retention",
-      "description": "",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max(ra_product_retention_users{period=\"d7\",state=\"returned\"}) / max(ra_product_retention_users{period=\"d7\",state=\"eligible\"})",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "Нет данных",
-          "decimals": 2,
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "none"
-      }
-    },
-    {
-      "id": 6,
-      "title": "D30 retention",
-      "description": "",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max(ra_product_retention_users{period=\"d30\",state=\"returned\"}) / max(ra_product_retention_users{period=\"d30\",state=\"eligible\"})",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "Нет данных",
-          "decimals": 2,
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "none"
-      }
-    },
-    {
       "id": 7,
       "title": "BRR7",
       "description": "",
@@ -290,9 +390,9 @@
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 20,
-        "y": 4,
-        "w": 4,
+        "x": 18,
+        "y": 8,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -331,6 +431,188 @@
       }
     },
     {
+      "id": 5,
+      "title": "Retention D7 · вся история",
+      "description": "Активность ровно на 7-й календарный день после регистрации по UTC. Учитываем всех, чей день возврата полностью попал в историю наблюдений.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_retention_all_users{period=\"d7\",state=\"returned\"}) / (max(ra_product_retention_all_users{period=\"d7\",state=\"eligible\"}) > 0)",
+          "legendFormat": "Доля",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(ra_product_retention_all_users{period=\"d7\",state=\"returned\"})",
+          "legendFormat": "Вернулись",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "max(ra_product_retention_all_users{period=\"d7\",state=\"eligible\"})",
+          "legendFormat": "Учтено",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false
+      }
+    },
+    {
+      "id": 6,
+      "title": "Retention D30 · вся история",
+      "description": "Активность ровно на 30-й календарный день после регистрации по UTC. Учитываем всех, чей день возврата полностью попал в историю наблюдений.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(ra_product_retention_all_users{period=\"d30\",state=\"returned\"}) / (max(ra_product_retention_all_users{period=\"d30\",state=\"eligible\"}) > 0)",
+          "legendFormat": "Доля",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max(ra_product_retention_all_users{period=\"d30\",state=\"returned\"})",
+          "legendFormat": "Вернулись",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "max(ra_product_retention_all_users{period=\"d30\",state=\"eligible\"})",
+          "legendFormat": "Учтено",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Нет данных",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false
+      }
+    },
+    {
       "id": 8,
       "title": "Зарегистрированные · активная аудитория",
       "description": "",
@@ -341,7 +623,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -381,7 +663,7 @@
     },
     {
       "id": 9,
-      "title": "Retention по окнам",
+      "title": "Retention · последние 30 групп по дате регистрации",
       "description": "",
       "type": "timeseries",
       "datasource": {
@@ -390,7 +672,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -439,7 +721,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -488,7 +770,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -552,7 +834,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 24,
         "h": 7
       },
@@ -620,7 +902,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -670,7 +952,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -720,7 +1002,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -770,7 +1052,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -820,7 +1102,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -870,7 +1152,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 31,
+        "y": 39,
         "w": 4,
         "h": 4
       },
@@ -920,7 +1202,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 43,
         "w": 12,
         "h": 8
       },
@@ -969,7 +1251,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 43,
         "w": 12,
         "h": 8
       },

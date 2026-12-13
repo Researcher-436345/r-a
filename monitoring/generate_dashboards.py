@@ -48,24 +48,64 @@ def ratio(metric: str, numerator: str, denominator: str, group: str = "") -> str
     return f'{agg}({metric}{{{numerator}}}) / {agg}({metric}{{{denominator}}})'
 
 
+def registrations(d: dict) -> None:
+
+    cards = [
+        ("Регистраций всего", "max(ra_product_registered_users)"),
+        ("Новые за 24 ч", 'max(ra_product_new_registrations{window="1d"})'),
+        ("Новые за 7 дней", 'max(ra_product_new_registrations{window="7d"})'),
+        ("Новые за 30 дней", 'max(ra_product_new_registrations{window="30d"})'),
+    ]
+
+    for i, (title, query) in enumerate(cards):
+        card = panel(d, title, query, i * 6, 4, 6, 4, "stat", "none", "")
+        card["fieldConfig"]["defaults"]["decimals"] = 0
+
+
+def retention_cards(d: dict, y: int, *, all_time: bool) -> None:
+
+    metric = "ra_product_retention_all_users" if all_time else "ra_product_retention_users"
+    scope = "вся история" if all_time else "последние 30 групп"
+    description = (
+        "Учитываем всех, чей день возврата полностью попал в историю наблюдений."
+        if all_time else
+        "Берём регистрации за 30 последних дат, для которых полностью прошёл день возврата. "
+        "Каждая дата регистрации образует одну группу."
+    )
+
+    for i, day in enumerate((7, 30)):
+        returned = f'max({metric}{{period="d{day}",state="returned"}})'
+        eligible = f'max({metric}{{period="d{day}",state="eligible"}})'
+        queries = [
+            (f"{returned} / ({eligible} > 0)", "Доля"),
+            (returned, "Вернулись"),
+            (eligible, "Учтено"),
+        ]
+        card = panel(d, f"Retention D{day} · {scope}", queries, i * 12, y, 12, 4, "stat", "none",
+            description=f"Активность ровно на {day}-й календарный день после регистрации по UTC. {description}")
+        card["options"].update({"textMode": "value_and_name", "graphMode": "none", "wideLayout": False})
+        card["fieldConfig"]["defaults"]["decimals"] = 0
+        card["fieldConfig"]["overrides"] = [{
+            "matcher": {"id": "byFrameRefID", "options": "A"},
+            "properties": [{"id": "unit", "value": "percentunit"}, {"id": "decimals", "value": 2}],
+        }]
+
+
 def build() -> list[dict]:
     overview = dashboard("ra-overview", "Odyssey · Общее состояние",
-        "Первые продуктовые панели относятся к зарегистрированным пользователям и пересчитываются раз в 15 минут. "
-        "Гости показаны отдельно ниже: это браузеры со случайным ID, пересчёт раз в минуту. Тестовые гости исключены. "
-        "Окна DAU/WAU/MAU — последние 1/7/30 суток. Retention и BRR считаются по зрелым когортам; "
-        "нулевой знаменатель означает **недостаточно данных**. История начинается с подключения мониторинга.")
-    stats = [
-        ("Пользователи с результатом за 7 дней", 'max(ra_product_value_users{window="7d"})', "short"),
-        ("WAU", 'max(ra_product_active_users{window="7d"})', "short"),
-        ("MAU", 'max(ra_product_active_users{window="30d"})', "short"),
-        ("D7 retention", ratio("ra_product_retention_users", 'period="d7",state="returned"', 'period="d7",state="eligible"'), "percentunit"),
-        ("D30 retention", ratio("ra_product_retention_users", 'period="d30",state="returned"', 'period="d30",state="eligible"'), "percentunit"),
-        ("BRR7", ratio("ra_product_project_return_projects", 'period="7d",state="returned"', 'period="7d",state="eligible"'), "percentunit")]
-    for i, (title, query, unit) in enumerate(stats): panel(overview, title, query, i * 4, 4, 4, 4, "stat", unit, "")
-    panel(overview, "Зарегистрированные · активная аудитория", 'max by (window)(ra_product_active_users)', 0, 8, legend="{{window}}")
-    panel(overview, "Retention по окнам", ratio("ra_product_retention_users", 'state="returned"', 'state="eligible"', "period"), 12, 8, unit="percentunit", legend="{{period}}")
-    panel(overview, "Доступность проверяемых сценариев", 'probe_success{job="probes"}', 0, 16, legend="{{instance}}")
-    alerts = panel(overview, "Активные алерты", 'sum(ALERTS{alertstate="firing"}) or vector(0)', 12, 16,
+        "Регистрации считаются по дате создания аккаунта, включая аккаунты до запуска мониторинга. "
+        "Новые регистрации и активность показаны за последние 1, 7 и 30 суток. "
+        "Карточки D7 и D30 учитывают всех, чей день возврата мы наблюдали целиком. "
+        "Показатели аккаунтов обновляются раз в 15 минут, гостевых браузеров — раз в минуту.")
+    panel(overview, "С результатом за 7 дней", 'max(ra_product_value_users{window="7d"})', 0, 8, 6, 4, "stat", legend="")
+    panel(overview, "WAU", 'max(ra_product_active_users{window="7d"})', 6, 8, 6, 4, "stat", legend="")
+    panel(overview, "MAU", 'max(ra_product_active_users{window="30d"})', 12, 8, 6, 4, "stat", legend="")
+    retention_cards(overview, 12, all_time=True)
+    panel(overview, "BRR7", ratio("ra_product_project_return_projects", 'period="7d",state="returned"', 'period="7d",state="eligible"'), 18, 8, 6, 4, "stat", "percentunit", "")
+    panel(overview, "Зарегистрированные · активная аудитория", 'max by (window)(ra_product_active_users)', 0, 16, legend="{{window}}")
+    panel(overview, "Retention · последние 30 групп по дате регистрации", ratio("ra_product_retention_users", 'state="returned"', 'state="eligible"', "period"), 12, 16, unit="percentunit", legend="{{period}}")
+    panel(overview, "Доступность проверяемых сценариев", 'probe_success{job="probes"}', 0, 24, legend="{{instance}}")
+    alerts = panel(overview, "Активные алерты", 'sum(ALERTS{alertstate="firing"}) or vector(0)', 12, 24,
         kind="stat", legend="", description="Текущее число сработавших алертов. Причины перечислены в таблице ниже.")
     alerts["fieldConfig"]["defaults"].update({
         "decimals": 0,
@@ -78,7 +118,7 @@ def build() -> list[dict]:
     })
     alerts["options"]["colorMode"] = "value"
     alert_list = panel(overview, "Причины активных алертов",
-        'max by(alertname,severity,sort,service)(ALERTS{alertstate="firing"})', 0, 24, 24, 7,
+        'max by(alertname,severity,sort,service)(ALERTS{alertstate="firing"})', 0, 32, 24, 7,
         kind="table", legend="", description="FeedRefreshStale означает, что русская лента указанной сортировки не обновлялась более двух часов. Пустая таблица означает отсутствие активных алертов.")
     alert_list["transformations"] = [{"id": "organize", "options": {
         "excludeByName": {"Time": True, "Value": True},
@@ -95,18 +135,16 @@ def build() -> list[dict]:
         ("Гости · с результатом за 7 дней", 'max(ra_guest_value_browsers{window="7d"})'),
     ]
     for i, (title, query) in enumerate(guest_stats):
-        panel(overview, title, query, i * 4, 31, 4, 4, "stat", legend="",
+        panel(overview, title, query, i * 4, 39, 4, 4, "stat", legend="",
             description="Гостевой браузер без авторизации. Очистка данных браузера создаёт нового гостя. Локальные проверки исключены.")
-    panel(overview, "Гости · активные браузеры", 'max by(window)(ra_guest_active_browsers)', 0, 35, legend="{{window}}")
-    panel(overview, "Гости · просмотры страниц за 7 дней", 'max by(source)(ra_guest_page_views{window="7d"})', 12, 35, legend="{{source}}")
+    panel(overview, "Гости · активные браузеры", 'max by(window)(ra_guest_active_browsers)', 0, 43, legend="{{window}}")
+    panel(overview, "Гости · просмотры страниц за 7 дней", 'max by(source)(ra_guest_page_views{window="7d"})', 12, 43, legend="{{source}}")
+    registrations(overview)
 
     product = dashboard("ra-product", "Odyssey · Продукт и воронки",
-        "Панели без пометки «Гости» относятся к зарегистрированным пользователям. Гостевые браузеры показаны отдельно внизу; история начинается с включения гостевого учёта. "
-        "Использование функции — просмотр готового результата; генерация и кэш считаются отдельно. Повторы HTTP дедуплицируются. "
-        "Активация — результат за первые 7 суток. D7/D30 — возврат в конкретный день; W1=дни 1–7, W2=8–14, W4=22–28. "
-        "Для retention берём последние 30 полностью наблюдавшихся дневных когорт. Системные папки исключены из проектов. "
-        "BRR — содержательный возврат на другой день. Конверсии поиска имеют полное 7-дневное окно после завершения. "
-        "Открытие и сохранение — независимые конверсии: статью можно сохранить прямо из ответа.")
+        "Регистрации учитываются по дате создания аккаунта. Для retention здесь берём 30 последних дат регистрации с полным периодом наблюдения. "
+        "В «Общем состоянии» показана вся история. D7 и D30 означают возврат в конкретный день, W1 — в дни 1–7, W2 — 8–14, W4 — 22–28. "
+        "Активация — просмотр результата за первые 7 суток. BRR — возврат к проекту в другой день. Гости показаны отдельно внизу.")
     panel(product, "Активировано за 7 дней", ratio("ra_product_activation_users", 'state="activated"', 'state="eligible"'), 0, 4, 6, 4, "stat", "percentunit", "")
     panel(product, "Размер когорты активации", 'max(ra_product_activation_users{state="eligible"})', 6, 4, 6, 4, "stat", legend="")
     panel(product, "Время до результата: медиана", 'max(ra_product_time_to_first_value_seconds{quantile="0.5"})', 12, 4, 6, 4, "stat", "s", "")
@@ -147,6 +185,15 @@ def build() -> list[dict]:
     panel(product, "Гости · просмотры страниц за 30 дней", 'max by(source)(ra_guest_page_views{window="30d"})', 12, 96, legend="{{source}}")
     panel(product, "Гости · давность пересчёта", 'time()-max(ra_guest_aggregation_last_success_timestamp_seconds)', 0, 104, 12, 4, "stat", "s", "")
     panel(product, "Гости · сбор событий начат", '1000*max(ra_guest_tracking_started_timestamp_seconds)', 12, 104, 12, 4, "stat", "dateTimeAsIso", "")
+
+    # Добавляем верхние строки после существующих панелей, чтобы сохранить их ID в ссылках Grafana.
+    for existing in product["panels"][1:]:
+        existing["gridPos"]["y"] += 8
+    registrations(product)
+    retention_cards(product, 8, all_time=False)
+
+    for report in (overview, product):
+        report["panels"].sort(key=lambda item: (item["gridPos"]["y"], item["gridPos"]["x"]))
 
     reliable = dashboard("ra-reliability", "Odyssey · Надёжность приложения",
         "Итог SSE определяется по done/error, а не по HTTP 200. Время до первого содержимого исключает сообщения прогресса. "
