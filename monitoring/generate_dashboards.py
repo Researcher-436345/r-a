@@ -48,6 +48,12 @@ def ratio(metric: str, numerator: str, denominator: str, group: str = "") -> str
     return f'{agg}({metric}{{{numerator}}}) / {agg}({metric}{{{denominator}}})'
 
 
+REGISTRATION_NOTE = (
+    "Для обычных аккаунтов отсчёт идёт от регистрации, для @odyssey.test — от первого входа через браузер. "
+    "Адреса @example.com исключены. "
+)
+
+
 def registrations(d: dict) -> None:
 
     cards = [
@@ -82,7 +88,7 @@ def retention_cards(d: dict, y: int, *, all_time: bool) -> None:
             (eligible, "Учтено"),
         ]
         card = panel(d, f"Retention D{day} · {scope}", queries, i * 12, y, 12, 4, "stat", "none",
-            description=f"Активность ровно на {day}-й календарный день после регистрации по UTC. {description}")
+            description=f"Активность ровно на {day}-й календарный день после старта по UTC. {description}")
         card["options"].update({"textMode": "value_and_name", "graphMode": "none", "wideLayout": False})
         card["fieldConfig"]["defaults"]["decimals"] = 0
         card["fieldConfig"]["overrides"] = [{
@@ -93,7 +99,7 @@ def retention_cards(d: dict, y: int, *, all_time: bool) -> None:
 
 def build() -> list[dict]:
     overview = dashboard("ra-overview", "Odyssey · Общее состояние",
-        "Регистрации считаются по дате создания аккаунта, включая аккаунты до запуска мониторинга. "
+        REGISTRATION_NOTE +
         "Новые регистрации и активность показаны за последние 1, 7 и 30 суток. "
         "Карточки D7 и D30 учитывают всех, чей день возврата мы наблюдали целиком. "
         "Показатели аккаунтов обновляются раз в 15 минут, гостевых браузеров — раз в минуту.")
@@ -142,7 +148,8 @@ def build() -> list[dict]:
     registrations(overview)
 
     product = dashboard("ra-product", "Odyssey · Продукт и воронки",
-        "Регистрации учитываются по дате создания аккаунта. Для retention здесь берём 30 последних дат регистрации с полным периодом наблюдения. "
+        REGISTRATION_NOTE +
+        "Для retention здесь берём 30 последних дат старта с полным периодом наблюдения. "
         "В «Общем состоянии» показана вся история. D7 и D30 означают возврат в конкретный день, W1 — в дни 1–7, W2 — 8–14, W4 — 22–28. "
         "Активация — просмотр результата за первые 7 суток. BRR — возврат к проекту в другой день. Гости показаны отдельно внизу.")
     panel(product, "Активировано за 7 дней", ratio("ra_product_activation_users", 'state="activated"', 'state="eligible"'), 0, 4, 6, 4, "stat", "percentunit", "")

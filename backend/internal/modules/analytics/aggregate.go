@@ -102,13 +102,14 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 		samples = append(samples, Sample{Name: name, Value: value, Labels: labels})
 	}
 	var started time.Time
-	var registered, newDay, newWeek, newMonth float64
-	err = tx.QueryRow(ctx, `SELECT s.started_at, count(u.id),
-		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '1 day'),
-		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '7 days'),
-		count(u.id) FILTER (WHERE u.created_at >= $1::timestamptz - interval '30 days')
-		FROM analytics_settings s LEFT JOIN analytics_product_users u ON u.created_at <= $1
-		WHERE s.singleton GROUP BY s.started_at`, now).Scan(&started, &registered, &newDay, &newWeek, &newMonth)
+	var registered, newDay, newWeek, new30Days float64
+	err = tx.QueryRow(ctx, `
+		SELECT s.started_at, count(u.id),
+			count(u.id) FILTER (WHERE u.registered_at >= $1::timestamptz - interval '1 day'),
+			count(u.id) FILTER (WHERE u.registered_at >= $1::timestamptz - interval '7 days'),
+			count(u.id) FILTER (WHERE u.registered_at >= $1::timestamptz - interval '30 days')
+		FROM analytics_settings s LEFT JOIN analytics_product_users u ON u.registered_at <= $1
+		WHERE s.singleton GROUP BY s.started_at`, now).Scan(&started, &registered, &newDay, &newWeek, &new30Days)
 	if err != nil {
 		return nil, fmt.Errorf("registrations: %w", err)
 	}
@@ -116,7 +117,7 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 	add("registered_users", registered)
 	add("new_registrations", newDay, "1d")
 	add("new_registrations", newWeek, "7d")
-	add("new_registrations", newMonth, "30d")
+	add("new_registrations", new30Days, "30d")
 	for _, window := range []struct {
 		name string
 		days int
@@ -135,13 +136,14 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 	var eligible, activated float64
 	var p50, p90 *float64
 	err = tx.QueryRow(ctx, `WITH cohort AS (
-	 SELECT id,created_at FROM analytics_product_users WHERE created_at >= $2 AND created_at >= $1::timestamptz-interval '37 days' AND created_at <= $1::timestamptz-interval '7 days'
+	 SELECT id,registered_at FROM analytics_product_users WHERE registered_at >= $2
+	 AND registered_at BETWEEN $1::timestamptz-interval '37 days' AND $1::timestamptz-interval '7 days'
 	), first_value AS (
-	 SELECT c.id,c.created_at,min(e.occurred_at) AS first_at FROM cohort c LEFT JOIN analytics_product_events e
-	 ON e.user_id=c.id AND e.event_type='result_viewed' AND e.occurred_at>=c.created_at AND e.occurred_at<=c.created_at+interval '7 days' GROUP BY c.id,c.created_at
+	 SELECT c.id,c.registered_at,min(e.occurred_at) AS first_at FROM cohort c LEFT JOIN analytics_product_events e
+	 ON e.user_id=c.id AND e.event_type='result_viewed' AND e.occurred_at>=c.registered_at AND e.occurred_at<=c.registered_at+interval '7 days' GROUP BY c.id,c.registered_at
 	) SELECT count(*)::float8,count(first_at)::float8,
-	 percentile_cont(0.5) WITHIN GROUP(ORDER BY extract(epoch FROM first_at-created_at))::float8,
-	 percentile_cont(0.9) WITHIN GROUP(ORDER BY extract(epoch FROM first_at-created_at))::float8 FROM first_value`, now, started).Scan(&eligible, &activated, &p50, &p90)
+	 percentile_cont(0.5) WITHIN GROUP(ORDER BY extract(epoch FROM first_at-registered_at))::float8,
+	 percentile_cont(0.9) WITHIN GROUP(ORDER BY extract(epoch FROM first_at-registered_at))::float8 FROM first_value`, now, started).Scan(&eligible, &activated, &p50, &p90)
 	if err != nil {
 		return nil, fmt.Errorf("activation: %w", err)
 	}
@@ -163,13 +165,13 @@ func Aggregate(ctx context.Context, pool *pgxpool.Pool, now time.Time) ([]Sample
 		SELECT 1 FROM analytics_product_events e
 		WHERE e.user_id = u.id
 		  AND e.event_type IN ('action_started','result_viewed','project_opened','paper_opened','paper_saved','note_created')
-		  AND e.occurred_at >= u.created_at::date + p.first_day
-		  AND e.occurred_at < u.created_at::date + p.last_day + 1
+		  AND e.occurred_at >= u.registered_at::date + p.first_day
+		  AND e.occurred_at < u.registered_at::date + p.last_day + 1
 	))
 	FROM periods p LEFT JOIN analytics_product_users u
-	  ON u.created_at::date + p.last_day < $1::timestamptz::date
-	 AND CASE WHEN p.all_time THEN (u.created_at::date + p.first_day)::timestamptz >= $2
-	          ELSE u.created_at >= $2 AND u.created_at::date + p.last_day >= $1::timestamptz::date - 30 END
+	  ON u.registered_at::date + p.last_day < $1::timestamptz::date
+	 AND CASE WHEN p.all_time THEN (u.registered_at::date + p.first_day)::timestamptz >= $2
+	          ELSE u.registered_at >= $2 AND u.registered_at::date + p.last_day >= $1::timestamptz::date - 30 END
 	GROUP BY p.name, p.all_time`, now, started)
 	if err != nil {
 		return nil, fmt.Errorf("retention: %w", err)

@@ -39,14 +39,15 @@ func testDB(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pool.Close(); _, _ = admin.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); admin.Close() })
-	_, err = pool.Exec(ctx, `CREATE TABLE users(id uuid PRIMARY KEY,created_at timestamptz NOT NULL);
+	_, err = pool.Exec(ctx, `CREATE TABLE users(id uuid PRIMARY KEY,created_at timestamptz NOT NULL,email text NOT NULL DEFAULT 'user@research.local');
+	 CREATE TABLE auth_sessions(user_id uuid NOT NULL REFERENCES users(id),created_at timestamptz NOT NULL,user_agent text);
 	 CREATE TABLE library_folders(id uuid PRIMARY KEY,user_id uuid NOT NULL,parent_id uuid,system_key text,created_at timestamptz NOT NULL);
 	 CREATE TABLE user_library_items(user_id uuid,paper_id uuid,folder_id uuid);`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, file, _, _ := runtime.Caller(0)
-	for _, name := range []string{"011_observability.sql", "012_test_accounts.sql", "014_guest_analytics.sql"} {
+	for _, name := range []string{"011_observability.sql", "012_test_accounts.sql", "014_guest_analytics.sql", "015_product_registration_dates.sql"} {
 		migration, err := os.ReadFile(filepath.Join(filepath.Dir(file), "../../../../migrations/", name))
 		if err != nil {
 			t.Fatal(err)
@@ -221,6 +222,77 @@ func TestRegistrationWindowsAndObservableReturnDays(t *testing.T) {
 		{"retention_users", []string{"d7", "returned"}, 1},
 		{"retention_users", []string{"d30", "eligible"}, 1},
 		{"retention_users", []string{"d30", "returned"}, 0},
+	} {
+		if got := sampleValue(t, samples, check.metric, check.labels...); got != check.want {
+			t.Errorf("%s %v = %v, want %v", check.metric, check.labels, got, check.want)
+		}
+	}
+}
+
+func TestProvisionedAccountsStartAtFirstBrowserLogin(t *testing.T) {
+	pool := testDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)
+	provisioned := now.AddDate(0, 0, -47)
+	firstLogin := now.AddDate(0, 0, -9)
+	latest := now.Add(-time.Hour)
+	used, unused, example := uuid.New(), uuid.New(), uuid.New()
+
+	if _, err := pool.Exec(ctx, `UPDATE analytics_settings SET started_at = $1`, provisioned.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO users (id, email, created_at) VALUES
+		($1, 'used@Odyssey.Test', $4), ($2, 'unused@odyssey.test', $4),
+		($3, 'ignored@example.com', $4), ($5, 'ordinary@research.local', $6)`,
+		used, unused, example, provisioned, uuid.New(), latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO auth_sessions (user_id, created_at, user_agent) VALUES
+		($1, $4, 'Odyssey account provisioning verification'),
+		($1, $5, 'Mozilla/5.0 Firefox'), ($1, $6, 'Mozilla/5.0 Firefox'),
+		($2, $4, 'curl/8'), ($2, $6, 'Mozilla/5.0 HeadlessChrome'),
+		($3, $6, 'Mozilla/5.0 Safari')`, used, unused, example, provisioned, firstLogin, latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []struct {
+		user uuid.UUID
+		at   time.Time
+	}{
+		{used, firstLogin.Add(-time.Hour)},
+		{used, firstLogin.Add(time.Hour)},
+		{used, firstLogin.AddDate(0, 0, 7)},
+		{unused, latest},
+		{example, latest},
+	} {
+		event := Event{ActionID: uuid.New(), Type: "result_viewed", Feature: "translation", At: action.at}
+		if err := insert(ctx, pool, action.user, event, "client"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	samples, err := Aggregate(ctx, pool, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		metric string
+		labels []string
+		want   float64
+	}{
+		{"registered_users", nil, 2},
+		{"new_registrations", []string{"1d"}, 1},
+		{"new_registrations", []string{"7d"}, 1},
+		{"new_registrations", []string{"30d"}, 2},
+		{"activation_users", []string{"activated"}, 1},
+		{"time_to_first_value_seconds", []string{"0.5"}, 3600},
+		{"retention_all_users", []string{"d7", "eligible"}, 1},
+		{"retention_all_users", []string{"d7", "returned"}, 1},
+		{"retention_all_users", []string{"d30", "eligible"}, 0},
+		{"retention_users", []string{"w1", "returned"}, 1},
+		{"feature_uses", []string{"translation"}, 2},
+		{"active_users", []string{"1d"}, 0},
 	} {
 		if got := sampleValue(t, samples, check.metric, check.labels...); got != check.want {
 			t.Errorf("%s %v = %v, want %v", check.metric, check.labels, got, check.want)
